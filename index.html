@@ -175,6 +175,22 @@ function gtInfo(p){const k=p.brand+"|"+p.name;return {...(gtInfoData[k]||{}),...
  if(added)localStorage.setItem(key,JSON.stringify(saved));
 }catch(err){console.warn('N.シアシャンプー補完は保存できませんでした',err)}})();
 const seed=JSON.parse(document.getElementById('seed').textContent);const KEY='gt_customer_catalog_v1';window.gtCampaignOn=localStorage.getItem('gt_campaign_on')!=='false';let bulkCampaign;try{bulkCampaign=JSON.parse(localStorage.getItem('gt_bulk_campaign_v1'))||null}catch(e){bulkCampaign=null}let products;try{let old=JSON.parse(localStorage.getItem(KEY));products=Array.isArray(old)?old.filter(p=>! /ケアテクト/.test(String(p.series||'')+' '+String(p.name||'')) && (!/インプライム/.test(String(p.series||'')+' '+String(p.name||'')) || /インプライム\s*アート|インプライム\s*ソーダ\s*シャンプー/.test(p.name||''))):seed}catch(e){products=seed}
+function gtApplyNaseed1200(v){
+ if(!Array.isArray(v))return v;
+ for(const p of v){
+  if(!p||typeof p.name!=='string'||!p.name.startsWith('ナシード '))continue;
+  if(/(バランスケア|カラーケア|エイジング)シャンプー/.test(p.name)){
+   if(!String(p.volume||'').includes('1200mL'))p.volume=String(p.volume||'')+' / 1200mL（リフィル）';
+   if(!String(p.referencePrice||'').includes('7,150円'))p.referencePrice=String(p.referencePrice||'')+' / 7,150円（税込）';
+  }
+  if(/(バランスケア|カラーケア|エイジング)トリートメント/.test(p.name)){
+   if(!String(p.volume||'').includes('1200g'))p.volume=String(p.volume||'')+' / 1200g（リフィル）';
+   if(!String(p.referencePrice||'').includes('9,240円'))p.referencePrice=String(p.referencePrice||'')+' / 9,240円（税込）';
+  }
+ }
+ return v;
+}
+gtApplyNaseed1200(seed);gtApplyNaseed1200(products);
 // SEE/SAW additive migration 2.01
 {const flag='gt_seesaw_201';try{if(!localStorage.getItem(flag)){for(const p of seed.filter(p=>p.brand==='ルベル'&&p.series==='SEE/SAW')){if(!products.some(q=>q.brand===p.brand&&q.name===p.name))products.push(structuredClone(p));}localStorage.setItem(KEY,JSON.stringify(products));localStorage.setItem(flag,'1');}}catch(e){console.warn('SEE/SAW migration',e);}}
 // ecoHBS additive migration
@@ -579,7 +595,7 @@ async function gtRefresh256(){
  let online=true,v,reason='',previous=gtCaptureDraft();
  const prior={snapshot:gtPublicSnapshot,showing:gtShowingPublic,draft:gtLocalDraft,pin:gtSharedStaffPin256,ready:gtSharedReady256,published:window.gtPublishedAt217};
  try{
-  try{const response=await fetch(cacheKey+'?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);v=gtValidateShared257(await response.json());if(!v.products.length)throw Error('商品データが空です');}
+  try{const response=await fetch(cacheKey+'?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);v=gtValidateShared257(await response.json());gtApplyNaseed1200(v.products);if(!v.products.length)throw Error('商品データが空です');}
   catch(e){reason=e.message;online=false;const c=await caches.open('gt-hq-shared-v1');const cached=await c.match(cacheKey);if(!cached)throw e;v=gtValidateShared257(await cached.json());if(!v.products.length)throw Error('商品データが空です');}
   const next={staffConfig:gtStaffValidate(v.staffConfig),categories:gtCatConfig(v.categories),products:structuredClone(v.products),order:v.order.filter(x=>typeof x==='string'),campaign:v.campaign&&Number.isInteger(v.campaign.percent)&&v.campaign.percent>=1&&v.campaign.percent<=99?{brand:String(v.campaign.brand||''),category:String(v.campaign.category||''),percent:v.campaign.percent}:null,campaignOn:v.campaignOn!==false,taxRate:gtValidTax(v.taxRate??10)};
   if(editing)throw Error('編集モードを終了してください');
